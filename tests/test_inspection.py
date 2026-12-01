@@ -375,6 +375,15 @@ def test_manager_report_sorts_rows_and_marks_open_due_dates(client, app):
     detail = workbook["訂單明細"]
     assert [detail.cell(row=index, column=1).value for index in range(2, 6)] == ["Z-FUTURE", "Y-COMPLETED", "B-DUE-TODAY", "A-OVERDUE"]
 
+    with app.app_context():
+        assert [row["order_no"] for row in query_report({"model_name": "閱讀器排序測試", "status_group": "overdue"})] == ["A-OVERDUE"]
+    for path in ("/reports", "/manager"):
+        filtered = client.get(f"{path}?model_name=閱讀器排序測試&status_group=overdue").get_data(as_text=True)
+        assert 'value="overdue" selected' in filtered
+        assert "A-OVERDUE" in filtered
+        assert "B-DUE-TODAY" not in filtered
+        assert "Y-COMPLETED" not in filtered
+
 
 def test_manager_export_reuses_the_full_main_system_excel(client, app):
     _, _, _, order_a, order_b = setup_data(app)

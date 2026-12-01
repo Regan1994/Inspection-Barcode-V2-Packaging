@@ -3619,6 +3619,9 @@ def query_report(filters):
     status_group = (filters.get("status_group") or "").strip()
     if status_group == "incomplete":
         clauses.append("o.status IN ('pending','started')")
+    elif status_group == "overdue":
+        clauses.append("o.status IN ('pending','started') AND o.expected_ship_date IS NOT NULL AND o.expected_ship_date < ?")
+        params.append(datetime.now(TAIPEI_TZ).date().isoformat())
     elif status_group == "material_paused":
         clauses.append("o.status='started' AND EXISTS(SELECT 1 FROM inspection_material_pause active_pause WHERE active_pause.order_id=o.id AND active_pause.resumed_at IS NULL)")
     elif status_group == "manual_paused":
