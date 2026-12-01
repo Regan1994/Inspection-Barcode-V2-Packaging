@@ -27,7 +27,7 @@
       <div class="manager-detail-field"><span>預計出貨日</span><strong>{{ detail.expected_ship_date or '-' }}</strong></div>
       <div class="manager-detail-field"><span>校機人員</span><strong>{{ detail.worker_name_snapshot or '未認領' }}</strong></div>
       <div class="manager-detail-field"><span>目前狀態</span><strong>{% if detail.status == 'started' and detail.material_paused %}缺料暫停{% elif detail.status == 'started' and detail.manual_paused %}人工暫停{% else %}{{ status_label(detail.status) }}{% endif %}</strong></div>
-      <div class="manager-detail-field"><span>包裝進度</span><strong>{{ packing_status_label(detail.packing_status) }}</strong></div>
+      <div class="manager-detail-field"><span>包裝進度</span><strong>{{ packing_status_label(detail.packing_status, detail.status) }}</strong></div>
       {% if selected_blocks is not defined or 'packing_time' in selected_blocks %}
       <div class="manager-detail-field"><span>包裝人員</span><strong>{{ detail.packing_worker_name_snapshot or '-' }}</strong></div>
       <div class="manager-detail-field"><span>包裝開始</span><strong>{{ format_datetime(detail.packing_started_at) }}</strong></div>

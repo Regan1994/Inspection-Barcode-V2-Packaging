@@ -67,7 +67,9 @@ def status_label(status):
     return STATUS_LABELS.get(status, status or "-")
 
 
-def packing_status_label(status):
+def packing_status_label(status, inspection_status=None):
+    if inspection_status == "cancelled" and status == "started":
+        return "已取消"
     return PACKING_STATUS_LABELS.get(status, status or "-")
 
 
@@ -1132,7 +1134,7 @@ def report_columns(selected_blocks):
             ("customer_name", "客戶", lambda row: value_or_blank(row, "customer_name")),
             ("inspection_status", "校機狀態", displayed_status),
             ("worker_name", "校機人員", lambda row: row.get("worker_name_snapshot") or "未認領"),
-            ("packing_status", "包裝進度", lambda row: packing_status_label(row.get("packing_status"))),
+            ("packing_status", "包裝進度", lambda row: packing_status_label(row.get("packing_status"), row.get("status"))),
         ],
         "inspection_time": [
             ("inspection_started", "校機開始", lambda row: format_datetime(row.get("started_at"))),
@@ -3627,7 +3629,7 @@ def query_report(filters):
     elif status_group == "manual_paused":
         clauses.append("o.status='started' AND EXISTS(SELECT 1 FROM inspection_manual_pause active_pause WHERE active_pause.order_id=o.id AND active_pause.resumed_at IS NULL)")
     elif status_group == "packing_started":
-        clauses.append("o.packing_status='started'")
+        clauses.append("o.status='completed' AND o.packing_status='started'")
     elif status_group == "packing_completed":
         clauses.append("o.packing_status='completed'")
     elif status_group == "started":

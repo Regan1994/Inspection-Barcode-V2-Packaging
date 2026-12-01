@@ -212,6 +212,29 @@ def test_completed_and_packed_order_can_be_cancelled_without_erasing_packing_his
         assert audit["operator_name"] == "管理員"
 
 
+def test_cancelled_order_in_packing_no_longer_appears_in_progress(client, app):
+    worker_a, _, order_id = setup_order(app)
+    client.post(f"/orders/{order_id}/admin-correct", data=correction_data(worker_a, finished_at="2026-10-29T10:00"))
+    with app.app_context():
+        get_db().execute(
+            "UPDATE inspection_order SET packing_status='started',packing_started_at=? WHERE id=?",
+            ("2026-10-29T02:10:00+00:00", order_id),
+        )
+        get_db().commit()
+    client.post(f"/orders/{order_id}/cancel", data={"password": "TJR", "next": f"/orders/{order_id}/edit"})
+    with app.app_context():
+        order = get_order(order_id)
+        assert order["packing_status"] == "started"
+        assert order["packing_started_at"] == "2026-10-29T02:10:00+00:00"
+    detail = client.get(f"/orders/{order_id}/edit").get_data(as_text=True)
+    assert "<span>包裝進度</span><strong>已取消</strong>" in detail
+    manager = client.get(f"/manager?detail_id={order_id}").get_data(as_text=True)
+    assert "<span>包裝進度</span><strong>已取消</strong>" in manager
+    for path in ("/reports", "/manager"):
+        filtered = client.get(f"{path}?status_group=packing_started").get_data(as_text=True)
+        assert "FIX-001" not in filtered
+
+
 def test_admin_can_correct_packing_worker_and_timeline(client, app):
     worker_a, _, order_id = setup_order(app)
     client.post(
