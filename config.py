@@ -14,7 +14,7 @@ BACKUP_DIR = INSTANCE_DIR / "backups"
 
 
 class Config:
-    APP_VERSION = "Update1-Excel-1123"
+    APP_VERSION = "Update8-PortalActiveWork-1201"
     SECRET_KEY = os.environ.get("INSPECTION_SECRET_KEY", "inspection-local-development-key")
     INITIAL_ACCESS_PASSWORD = "TJR"
     DATABASE = str(DATABASE_PATH)
@@ -26,4 +26,7 @@ class Config:
     BROWSER_HOST = os.environ.get("INSPECTION_BROWSER_HOST", "127.0.0.1")
     PORT = int(os.environ.get("INSPECTION_PORT", "5000"))
     WAITRESS_THREADS = int(os.environ.get("INSPECTION_WAITRESS_THREADS", "8"))
+    # Required by the read-only portal API. Keep this in the deployment environment,
+    # never in source control or application logs.
+    PORTAL_API_KEY = os.environ.get("INSPECTION_PORTAL_API_KEY", "")
 

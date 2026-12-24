@@ -1777,6 +1777,40 @@ def get_order(order_id):
     ).fetchone()
 
 
+def list_portal_active_inspection_work():
+    """Return current, unpaused inspection work for the read-only portal API."""
+    rows = get_db().execute(
+        """
+        SELECT
+            o.worker_name_snapshot AS person,
+            o.machine_serial AS machine,
+            o.started_at,
+            CAST(ROUND(COALESCE((
+                SELECT SUM((julianday(p.resumed_at) - julianday(p.paused_at)) * 86400.0)
+                FROM inspection_material_pause p
+                WHERE p.order_id=o.id AND p.resumed_at IS NOT NULL
+            ), 0) + COALESCE((
+                SELECT SUM((julianday(p.resumed_at) - julianday(p.paused_at)) * 86400.0)
+                FROM inspection_manual_pause p
+                WHERE p.order_id=o.id AND p.resumed_at IS NOT NULL
+            ), 0)) AS INTEGER) AS paused_seconds
+        FROM inspection_order o
+        WHERE o.status='started'
+          AND o.worker_name_snapshot IS NOT NULL
+          AND NOT EXISTS(
+              SELECT 1 FROM inspection_material_pause p
+              WHERE p.order_id=o.id AND p.resumed_at IS NULL
+          )
+          AND NOT EXISTS(
+              SELECT 1 FROM inspection_manual_pause p
+              WHERE p.order_id=o.id AND p.resumed_at IS NULL
+          )
+        ORDER BY o.started_at, o.id
+        """
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
 def list_material_pauses(order_id):
     now = utc_now()
     rows = get_db().execute(

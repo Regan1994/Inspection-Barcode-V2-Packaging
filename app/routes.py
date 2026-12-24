@@ -8,9 +8,9 @@ from pathlib import Path
 from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, send_file, session, url_for
 
 from .barcode import code128_svg
-from .db import get_db
+from .db import get_db, utc_now
 from .services import ASSEMBLY_STAGES, DEBUG_CLEAR_CHOICES, access_password_enabled, backup_database, change_access_password, clear_debug_data, correct_actual_qty, create_assembly_worker, create_batch, create_model, debug_clear_counts, delete_batch, delete_model, ensure_barcodes, export_xlsx, get_assembly_worker, get_batch, get_job, is_five_axis_model, list_assembly_workers, list_models, list_recent_batches, list_report_operators, parse_payload, query_report, restore_database, scan, set_access_password_enabled, set_assembly_worker_active, summarize_report_by_operator, update_model, verify_access_password
-from .services import create_packing_worker, delete_packing_worker, get_packing_worker, list_inspection_motor_specs, list_packing_workers, packing_scan, report_block_options, report_columns, selected_report_blocks, set_packing_worker_active, update_packing_worker
+from .services import create_packing_worker, delete_packing_worker, get_packing_worker, list_inspection_motor_specs, list_packing_workers, list_portal_active_inspection_work, packing_scan, report_block_options, report_columns, selected_report_blocks, set_packing_worker_active, update_packing_worker
 
 bp = Blueprint("main", __name__)
 
@@ -38,6 +38,31 @@ PROTECTED_ENDPOINTS = {
 
 def safe_next_path(value):
     return value if value and value.startswith("/") and not value.startswith("//") else url_for("main.index")
+
+
+def portal_api_authorized():
+    """Validate a configured Bearer key without exposing it in errors or logs."""
+    expected_key = current_app.config.get("PORTAL_API_KEY", "")
+    authorization = request.headers.get("Authorization", "")
+    scheme, _, supplied_key = authorization.partition(" ")
+    return bool(expected_key) and scheme == "Bearer" and bool(supplied_key) and hmac.compare_digest(supplied_key, expected_key)
+
+
+def portal_active_work():
+    """Read-only active inspection work for the trusted on-premises portal."""
+    if not portal_api_authorized():
+        response = jsonify({"error": "unauthorized"})
+        response.status_code = 401
+        response.headers["Cache-Control"] = "no-store"
+        return response
+    try:
+        response = jsonify({"items": list_portal_active_inspection_work(), "updated_at": utc_now()})
+    except sqlite3.Error:
+        current_app.logger.exception("portal active-work query failed")
+        response = jsonify({"error": "service_unavailable"})
+        response.status_code = 503
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @bp.before_request
@@ -400,6 +425,7 @@ from .services import (
 )
 
 bp = Blueprint("main", __name__)
+bp.add_url_rule("/api/portal/v1/active-work", view_func=portal_active_work, methods=["GET"])
 PROTECTED_ENDPOINTS = {
     "main.models", "main.model_update", "main.model_delete", "main.inspection_workers",
     "main.inspection_motors", "main.inspection_motor_update", "main.inspection_motor_delete",
