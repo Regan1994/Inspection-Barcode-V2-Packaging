@@ -1791,6 +1791,7 @@ def list_portal_active_inspection_work():
         SELECT
             o.worker_name_snapshot AS person,
             o.machine_serial AS machine,
+            o.model_name_snapshot AS model,
             o.started_at,
             CAST(ROUND(COALESCE((
                 SELECT SUM((julianday(p.resumed_at) - julianday(p.paused_at)) * 86400.0)

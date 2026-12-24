@@ -51,6 +51,7 @@ def test_portal_active_work_returns_only_unpaused_started_inspection_work(client
 
     with app.app_context():
         db = get_db()
+        db.execute("UPDATE inspection_model_master SET model_name=? WHERE id=(SELECT model_id FROM inspection_order WHERE id=?)", ("CHANGED-MODEL", visible_id))
         db.execute(
             "INSERT INTO inspection_material_pause(order_id, paused_at, resumed_at) VALUES(?,?,NULL)",
             (paused_id, "2026-12-23T01:05:00+00:00"),
@@ -67,6 +68,7 @@ def test_portal_active_work_returns_only_unpaused_started_inspection_work(client
     assert response.json["items"] == [{
         "person": "王小明",
         "machine": "PORTAL-M01",
+        "model": "MODEL-PORTAL-001",
         "started_at": "2026-12-23T01:00:00+00:00",
         "paused_seconds": 300,
     }]
