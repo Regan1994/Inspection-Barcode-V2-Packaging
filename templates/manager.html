@@ -20,6 +20,10 @@
       </div>
     </section>
 
+    <section class="manager-status" aria-label="訂單狀態統計">
+      {% for row in stats %}<a class="stat button" href="{{ url_for('main.manager', status_group=row.filter) }}"><span>{{ row.label }}</span><strong>{{ row.count }}</strong></a>{% endfor %}
+    </section>
+
     {% if detail %}
     {% with selected_blocks = detail_selected_blocks %}{% include "_order_detail_view.html" %}{% endwith %}
     {% endif %}

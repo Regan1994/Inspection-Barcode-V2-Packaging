@@ -267,6 +267,23 @@ def test_report_uses_the_requested_14_columns(client, app):
     assert "完成率" not in page
 
 
+def test_manager_status_cards_show_global_counts_and_filter_results(client, app):
+    _, worker, _, order_a, order_b = setup_data(app)
+    with app.app_context():
+        db = get_db()
+        db.execute("UPDATE inspection_order SET status='started', worker_id=? WHERE id=?", (worker, order_a))
+        db.execute("INSERT INTO inspection_material_pause(order_id, paused_at) VALUES (?, ?)", (order_a, "2026-12-01T01:00:00+00:00"))
+        db.commit()
+
+    page = client.get('/manager?order_no=A002').get_data(as_text=True)
+    assert 'href="/manager?status_group=material_paused"><span>缺料暫停</span><strong>1</strong>' in page
+    assert 'href="/manager?status_group=pending"><span>待校機</span><strong>1</strong>' in page
+    filtered = client.get('/manager?status_group=material_paused').get_data(as_text=True)
+    table = filtered.split('<table class="report-detail-table manager-report-table">', 1)[1].split('</table>', 1)[0]
+    assert 'A001' in table
+    assert 'A002' not in table
+
+
 def test_manager_report_uses_the_same_requested_14_columns(client, app):
     _, _, _, order_a, _ = setup_data(app)
     with app.app_context():
@@ -766,7 +783,7 @@ def test_scanned_worker_can_be_replaced_or_cleared(client, app):
     assert "固定缺料條碼 → 該訂單 START" in page
     assert "固定補料條碼 → 該訂單 START" in page
     assert "固定暫停條碼 → 該訂單 START" in page
-    assert '<div class="home-version" aria-label="系統版本">Update8-PortalActiveWork-1201</div>' in client.get("/inspection").get_data(as_text=True)
+    assert '<div class="home-version" aria-label="系統版本">Update2-Manager</div>' in client.get("/inspection").get_data(as_text=True)
 
 
 def test_scan_accepts_scanner_prefix_and_existing_legacy_barcodes(client, app):

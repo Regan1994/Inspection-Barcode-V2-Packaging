@@ -111,12 +111,12 @@ def show_control_window(application, server):
     from tkinter import messagebox
 
     root = tk.Tk()
-    root.title("TJR 校機報工系統")
+    root.title("校機系統")
     root.resizable(False, False)
     root.configure(padx=24, pady=20)
     status = tk.StringVar(value=f"伺服器運行中\n{system_url()}")
 
-    tk.Label(root, text="TJR 校機報工系統", font=("Microsoft JhengHei", 14, "bold")).pack(pady=(0, 8))
+    tk.Label(root, text="校機系統", font=("Microsoft JhengHei", 14, "bold")).pack(pady=(0, 8))
     tk.Label(root, textvariable=status, justify="center", font=("Microsoft JhengHei", 10)).pack(pady=(0, 16))
     buttons = tk.Frame(root)
     buttons.pack()

@@ -1245,6 +1245,7 @@ def manager():
     query_args = {**filters, "blocks": ",".join(selected_blocks[1:]), "page": current_page}
     return render_template(
         "manager.html",
+        stats=_home_stats(),
         rows=rows,
         filters=filters,
         query_args=query_args,
