@@ -76,7 +76,7 @@ def test_admin_order_correction_requires_password_backs_up_and_audits(client, ap
         assert order["worker_id"] == worker_b
         assert order["started_at"] == "2026-10-29T08:00:00+00:00"
         assert order["finished_at"] == "2026-10-29T12:00:00+00:00"
-        assert format_work_duration(order["started_at"], order["finished_at"]) == "03:30:00"
+        assert format_work_duration(order["started_at"], order["finished_at"]) == "01:00:00"
         audit = get_db().execute(
             "SELECT * FROM inspection_audit_log WHERE action='admin_correct_order' AND entity_id=?",
             (str(order_id),),

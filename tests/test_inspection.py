@@ -783,7 +783,7 @@ def test_scanned_worker_can_be_replaced_or_cleared(client, app):
     assert "固定缺料條碼 → 該訂單 START" in page
     assert "固定補料條碼 → 該訂單 START" in page
     assert "固定暫停條碼 → 該訂單 START" in page
-    assert '<div class="home-version" aria-label="系統版本">Update2-Manager</div>' in client.get("/inspection").get_data(as_text=True)
+    assert '<div class="home-version" aria-label="系統版本">Update3-WorkHours</div>' in client.get("/inspection").get_data(as_text=True)
 
 
 def test_scan_accepts_scanner_prefix_and_existing_legacy_barcodes(client, app):
@@ -929,13 +929,21 @@ def test_manual_pause_resume_excludes_time_from_actual_work_and_blocks_finish(cl
         assert format_work_duration(report_row["started_at"], report_row["finished_at"], report_row["pause_intervals"]) == "02:00:00"
 
 
-def test_work_duration_uses_weekday_overtime_and_weekend_scan_rules():
+def test_work_duration_uses_fixed_work_hours_and_excludes_weekends_and_holidays():
     assert format_work_duration("2026-10-29T00:00:00+00:00", "2026-10-30T02:00:00+00:00") == "10:00:00"
-    assert format_work_duration("2026-10-29T00:00:00+00:00", "2026-10-29T12:00:00+00:00") == "10:30:00"
+    assert format_work_duration("2026-10-29T00:00:00+00:00", "2026-10-29T12:00:00+00:00") == "08:00:00"
     assert format_work_duration("2026-10-30T00:00:00+00:00", "2026-11-02T02:00:00+00:00") == "10:00:00"
-    assert format_work_duration("2026-10-29T08:00:00+00:00", "2026-10-29T12:00:00+00:00") == "03:30:00"
-    assert format_work_duration("2026-10-31T01:00:00+00:00", "2026-10-31T12:00:00+00:00") == "09:30:00"
-    assert format_work_duration("2026-11-01T01:00:00+00:00", "2026-11-01T07:00:00+00:00") == "05:00:00"
+    assert format_work_duration("2026-10-29T08:00:00+00:00", "2026-10-29T12:00:00+00:00") == "01:00:00"
+    assert format_work_duration("2026-10-31T01:00:00+00:00", "2026-10-31T12:00:00+00:00") == "00:00:00"
+    assert format_work_duration("2027-12-24T00:00:00+00:00", "2027-12-24T09:00:00+00:00") == "00:00:00"
+    assert format_work_duration("2027-12-23T08:00:00+00:00", "2027-12-27T02:00:00+00:00") == "03:00:00"
+    assert format_work_duration("2026-11-01T01:00:00+00:00", "2026-11-01T07:00:00+00:00") == "00:00:00"
+
+
+def test_work_duration_displays_total_hours_above_one_day():
+    assert format_work_duration("2026-10-26T00:00:00+00:00", "2026-10-28T09:00:00+00:00") == "24:00:00"
+    assert format_work_duration("2026-10-26T00:00:00+00:00", "2026-10-29T03:30:00+00:00") == "27:30:00"
+    assert format_work_duration("2026-10-26T00:00:00+00:00", "2026-10-29T03:30:00+00:00", 1800) == "27:00:00"
 
 
 def test_work_duration_deducts_only_pause_time_inside_work_windows():

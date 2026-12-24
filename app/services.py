@@ -974,8 +974,24 @@ def format_duration(started_at, finished_at, status=None, paused_seconds=0):
     return format_seconds(seconds)
 
 
+# Holidays confirmed from the supplied 2027 Taiwan work calendar.
+# Keep weekends separate so dates inside long-holiday ranges are never deducted twice.
+WORK_CALENDAR_HOLIDAYS = frozenset({
+    "2027-01-01", "2027-02-04", "2027-02-05", "2027-02-06", "2027-02-07",
+    "2027-02-08", "2027-02-09", "2027-02-10",
+    "2027-02-27", "2027-02-28", "2027-03-01",
+    "2027-04-03", "2027-04-04", "2027-04-05", "2027-04-06",
+    "2027-04-30", "2027-05-01", "2027-05-02", "2027-06-09",
+    "2027-09-15", "2027-09-28",
+    "2027-10-09", "2027-10-10", "2027-10-11",
+    "2027-10-23", "2027-10-24", "2027-10-25",
+    "2027-12-24", "2027-12-25", "2027-12-26",
+    "2027-12-31", "2028-01-01", "2028-01-02",
+})
+
+
 def format_work_duration(started_at, finished_at, pause_intervals=None):
-    """Format work time in eligible windows, excluding only overlapping pause time."""
+    """Format elapsed time during weekdays 08:00-12:00 and 13:00-17:00."""
     if not started_at:
         return "-"
     try:
@@ -988,22 +1004,14 @@ def format_work_duration(started_at, finished_at, pause_intervals=None):
         start = start.astimezone(TAIPEI_TZ)
         end = end.astimezone(TAIPEI_TZ)
         if end <= start:
-            return format_seconds(0)
-
-        def has_scan_on_day(day, after):
-            return any(moment.date() == day and moment.time() >= after for moment in (start, end))
+            return "00:00:00"
 
         work_intervals = []
         current_date = start.date()
         end_date = end.date()
         while current_date <= end_date:
-            is_weekend = current_date.weekday() >= 5
-            is_workday = not is_weekend or has_scan_on_day(current_date, time(8, 0))
-            if is_workday:
-                windows = [(time(8, 0), time(12, 0)), (time(13, 0), time(17, 0))]
-                if has_scan_on_day(current_date, time(17, 30)):
-                    windows.append((time(17, 30), time(20, 30)))
-                for window_start, window_end in windows:
+            if current_date.weekday() < 5 and current_date.isoformat() not in WORK_CALENDAR_HOLIDAYS:
+                for window_start, window_end in ((time(8, 0), time(12, 0)), (time(13, 0), time(17, 0))):
                     work_start = datetime.combine(current_date, window_start, tzinfo=TAIPEI_TZ)
                     work_end = datetime.combine(current_date, window_end, tzinfo=TAIPEI_TZ)
                     overlap_start = max(start, work_start)
@@ -1013,12 +1021,11 @@ def format_work_duration(started_at, finished_at, pause_intervals=None):
             current_date += timedelta(days=1)
 
         total_seconds = sum(int((work_end - work_start).total_seconds()) for work_start, work_end in work_intervals)
-
-        # Accepting a numeric value keeps older callers compatible, but new report
-        # callers pass the actual pause ranges so breaks outside work windows are
-        # never deducted from calibration time.
         if isinstance(pause_intervals, (int, float)):
-            return format_seconds(max(0, total_seconds - int(round(pause_intervals))))
+            total_seconds = max(0, total_seconds - int(round(pause_intervals)))
+            hours, remainder = divmod(total_seconds, 3600)
+            minutes, seconds = divmod(remainder, 60)
+            return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
 
         pause_overlaps = []
         for pause in pause_intervals or []:
@@ -1039,8 +1046,6 @@ def format_work_duration(started_at, finished_at, pause_intervals=None):
                 if overlap_end > overlap_start:
                     pause_overlaps.append((overlap_start, overlap_end))
 
-        # A material pause and a manual pause should not be deducted twice if an
-        # old record happens to overlap another pause record.
         deducted_seconds = 0
         latest_end = None
         for overlap_start, overlap_end in sorted(pause_overlaps):
@@ -1053,7 +1058,9 @@ def format_work_duration(started_at, finished_at, pause_intervals=None):
         total_seconds = max(0, total_seconds - deducted_seconds)
     except (TypeError, ValueError, OverflowError):
         return "-"
-    return format_seconds(total_seconds)
+    hours, remainder = divmod(total_seconds, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
 
 
 def format_datetime(value):
